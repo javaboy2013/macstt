@@ -27,9 +27,7 @@ public final class MenuBarViewModel: ObservableObject {
             case .recording:
                 do {
                     try liveService.start { [weak self] segment in
-                        Task { @MainActor [weak self] in
-                            self?.store.appendPartial(segment)
-                        }
+                        self?.store.appendPartial(segment)
                     }
                     displayState = "Recording"
                 } catch {
@@ -57,5 +55,9 @@ public final class MenuBarViewModel: ObservableObject {
         default:
             break
         }
+    }
+
+    public var shouldShowPermissionRecovery: Bool {
+        displayState.localizedCaseInsensitiveContains("permission denied")
     }
 }

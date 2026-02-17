@@ -14,4 +14,57 @@ struct MenuBarViewModelTests {
         viewModel.onHotkeyPressed()
         #expect(viewModel.displayState == "Ready")
     }
+
+    @Test
+    func hotkeyToggle_startsAndStopsLiveService() {
+        let store = SessionStore(permissionService: StubPermissionService(micGranted: true, speechGranted: true))
+        let liveService = SpyLiveTranscriptionService()
+        let viewModel = MenuBarViewModel(store: store, liveService: liveService)
+
+        viewModel.onHotkeyPressed()
+        #expect(liveService.startCallCount == 1)
+
+        liveService.lastSegmentHandler?("你好")
+        viewModel.onHotkeyPressed()
+
+        #expect(liveService.stopCallCount == 1)
+        #expect(store.state == .readyLocal("你好"))
+    }
+
+    @Test
+    func startWhenLiveServiceFails_setsFailureState() {
+        let store = SessionStore(permissionService: StubPermissionService(micGranted: true, speechGranted: true))
+        let liveService = SpyLiveTranscriptionService(shouldThrow: true)
+        let viewModel = MenuBarViewModel(store: store, liveService: liveService)
+
+        viewModel.onHotkeyPressed()
+
+        #expect(viewModel.displayState == "Live transcription failed")
+        #expect(store.state == .error("Live transcription failed"))
+    }
+}
+
+private struct TestLiveServiceError: Error {}
+
+private final class SpyLiveTranscriptionService: LiveTranscriptionService {
+    var startCallCount = 0
+    var stopCallCount = 0
+    var lastSegmentHandler: ((String) -> Void)?
+    private let shouldThrow: Bool
+
+    init(shouldThrow: Bool = false) {
+        self.shouldThrow = shouldThrow
+    }
+
+    func start(onSegment: @escaping (String) -> Void) throws {
+        startCallCount += 1
+        lastSegmentHandler = onSegment
+        if shouldThrow {
+            throw TestLiveServiceError()
+        }
+    }
+
+    func stop() {
+        stopCallCount += 1
+    }
 }

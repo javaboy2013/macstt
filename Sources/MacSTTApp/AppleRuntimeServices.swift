@@ -42,6 +42,25 @@ enum SpeechPermissionRequester {
     }
 }
 
+@MainActor
+enum SystemSettingsNavigator {
+    static func openPrivacySettings() {
+        let candidates = [
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition",
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity"
+        ]
+
+        for candidate in candidates {
+            if let url = URL(string: candidate), NSWorkspace.shared.open(url) {
+                return
+            }
+        }
+
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+    }
+}
+
 final class AppleLiveTranscriptionService: LiveTranscriptionService {
     enum ServiceError: Error {
         case recognizerUnavailable
