@@ -74,6 +74,11 @@ struct MacSTTMenuBarApp: App {
             Button("Set OpenAI API Key") {
                 promptForAPIKey()
             }
+            Button("Test OpenAI API Key") {
+                Task {
+                    await testAPIKey()
+                }
+            }
             Divider()
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
@@ -119,5 +124,37 @@ struct MacSTTMenuBarApp: App {
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    @MainActor
+    private func testAPIKey() async {
+        let service = APIKeyBackedCloudEnhanceService(
+            keyStore: keyStore,
+            transport: URLSessionHTTPTransport()
+        )
+
+        do {
+            _ = try await service.enhance("ping")
+            showAlert(message: "API key is valid.")
+        } catch let error as CloudEnhanceError {
+            showAlert(message: message(for: error))
+        } catch {
+            showAlert(message: "Validation failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func message(for error: CloudEnhanceError) -> String {
+        switch error {
+        case .missingAPIKey:
+            return "API key not found. Set or import OPENAI_API_KEY first."
+        case .unauthorized:
+            return "API key is invalid."
+        case .timeout:
+            return "Request timed out."
+        case .network:
+            return "Network error. Check your connection and retry."
+        case .unknown:
+            return "Validation failed with an unknown error."
+        }
     }
 }
