@@ -10,6 +10,19 @@ struct MacSTTMenuBarApp: App {
 
     init() {
         let keys = KeychainStore()
+        do {
+            let bootstrapper = APIKeyBootstrapper(
+                keyStore: keys,
+                sources: [
+                    EnvironmentVariableAPIKeySource(),
+                    ShellProfileAPIKeySource()
+                ]
+            )
+            _ = try bootstrapper.importIfNeeded()
+        } catch {
+            print("Failed to auto import API key: \(error)")
+        }
+
         let cloudService = APIKeyBackedCloudEnhanceService(
             keyStore: keys,
             transport: URLSessionHTTPTransport()

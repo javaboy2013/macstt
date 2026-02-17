@@ -9,6 +9,7 @@ Offline-first macOS speech-to-text menu bar app (Mandarin first), with optional 
 - Stop-to-clipboard transcript flow
 - Manual cloud enhancement pipeline with non-destructive fallback
 - Keychain-backed API key abstraction
+- Auto API key bootstrap from `OPENAI_API_KEY` and common shell profiles
 
 ## Build and Test
 
