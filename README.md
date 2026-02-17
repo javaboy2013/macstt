@@ -19,6 +19,17 @@ swift test -v
 swift build -c release
 ```
 
+## Package App Bundle
+
+```bash
+chmod +x scripts/package_app.sh
+./scripts/package_app.sh
+```
+
+Outputs:
+- `dist/MacSTT.app`
+- `dist/MacSTT.zip`
+
 ## Project Layout
 - `Sources/MacSTTCore`: core state machine and services
 - `Sources/MacSTTApp`: menu bar app entry and UI wiring
