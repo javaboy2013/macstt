@@ -1,0 +1,23 @@
+# MacSTT
+
+Offline-first macOS speech-to-text menu bar app (Mandarin first), with optional manual cloud enhancement.
+
+## Current Scope
+- Menu bar app shell (`macOS 14+`)
+- Permission-gated local transcription session state machine
+- Stop-to-clipboard transcript flow
+- Manual cloud enhancement pipeline with non-destructive fallback
+- Keychain-backed API key abstraction
+
+## Build and Test
+
+```bash
+swift test -v
+swift build -c release
+```
+
+## Project Layout
+- `Sources/MacSTTCore`: core state machine and services
+- `Sources/MacSTTApp`: menu bar app entry and UI wiring
+- `Tests/MacSTTCoreTests`: unit/integration tests
+- `docs/qa/manual-acceptance-macos-stt.md`: manual QA checklist
