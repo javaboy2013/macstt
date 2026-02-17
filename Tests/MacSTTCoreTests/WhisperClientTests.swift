@@ -21,6 +21,28 @@ struct WhisperClientTests {
     }
 
     @Test
+    func sendsMultipartPayloadToTranscriptionsEndpoint_whenAudioFileProvided() async throws {
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("macstt-audio-\(UUID().uuidString)")
+            .appendingPathExtension("caf")
+        try Data("audio-bytes".utf8).write(to: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        let transport = SpyHTTPTransport(statusCode: 200, body: Data("{\"text\":\"ok\"}".utf8))
+        let client = WhisperClient(apiKey: "k", transport: transport)
+
+        _ = try await client.enhance("hello", audioFileURL: tempURL)
+
+        #expect(transport.lastURL?.absoluteString == "https://api.openai.com/v1/audio/transcriptions")
+        #expect(transport.lastHeaders["Authorization"] == "Bearer k")
+        #expect(transport.lastHeaders["Content-Type"]?.contains("multipart/form-data; boundary=") == true)
+        let bodyString = String(data: transport.lastBody ?? Data(), encoding: .utf8)
+        #expect(bodyString?.contains("name=\"model\"") == true)
+        #expect(bodyString?.contains("gpt-4o-transcribe") == true)
+        #expect(bodyString?.contains("name=\"file\"; filename=\"\(tempURL.lastPathComponent)\"") == true)
+    }
+
+    @Test
     func parseOutputTextFromJSONBody() async throws {
         let body = Data("{\"output_text\":\"增强文本\"}".utf8)
         let transport = StubHTTPTransport(statusCode: 200, body: body)
@@ -41,6 +63,22 @@ struct WhisperClientTests {
             Issue.record("Expected unauthorized error")
         } catch let error as CloudEnhanceError {
             #expect(error == .unauthorized)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test
+    func missingAudioFile_mapsToError() async {
+        let transport = StubHTTPTransport(statusCode: 200, body: Data("{\"text\":\"ok\"}".utf8))
+        let client = WhisperClient(apiKey: "k", transport: transport)
+        let missingURL = URL(fileURLWithPath: "/tmp/macstt-not-exists-\(UUID().uuidString).caf")
+
+        do {
+            _ = try await client.enhance("hello", audioFileURL: missingURL)
+            Issue.record("Expected missing audio file error")
+        } catch let error as CloudEnhanceError {
+            #expect(error == .missingAudioFile)
         } catch {
             Issue.record("Unexpected error: \(error)")
         }

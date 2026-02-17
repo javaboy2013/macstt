@@ -17,6 +17,7 @@ public final class SessionStore {
     private let clipboardService: ClipboardService
     private let cloudService: CloudEnhanceService
     private var buffer: String
+    private var latestRecordingFileURL: URL?
 
     public init(
         permissionService: PermissionService = AllowAllPermissionService(),
@@ -27,6 +28,7 @@ public final class SessionStore {
         self.clipboardService = clipboardService
         self.cloudService = cloudService
         buffer = ""
+        latestRecordingFileURL = nil
         state = .idle
         lastEnhanceError = nil
     }
@@ -49,6 +51,7 @@ public final class SessionStore {
         buffer = ""
         state = .recording
         lastEnhanceError = nil
+        latestRecordingFileURL = nil
     }
 
     public func appendPartial(_ text: String) {
@@ -70,6 +73,10 @@ public final class SessionStore {
         lastEnhanceError = nil
     }
 
+    public func updateLatestRecordingFileURL(_ url: URL?) {
+        latestRecordingFileURL = url
+    }
+
     @MainActor
     public func enhanceCurrentTranscript() async {
         guard case .readyLocal(let localText) = state else { return }
@@ -77,7 +84,10 @@ public final class SessionStore {
         lastEnhanceError = nil
 
         do {
-            let enhanced = try await cloudService.enhance(localText)
+            let enhanced = try await cloudService.enhance(
+                localText,
+                audioFileURL: latestRecordingFileURL
+            )
             clipboardService.write(enhanced)
             state = .readyEnhanced(enhanced)
             lastEnhanceError = nil

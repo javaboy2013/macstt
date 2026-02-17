@@ -8,6 +8,7 @@ Offline-first macOS speech-to-text menu bar app (Mandarin first), with optional 
 - Permission-gated local transcription session state machine
 - Stop-to-clipboard transcript flow
 - Manual cloud enhancement pipeline with non-destructive fallback
+- Whisper enhancement uses recorded audio-file upload when available
 - Keychain-backed API key abstraction
 - Auto API key bootstrap from `OPENAI_API_KEY` and common shell profiles
 

@@ -46,26 +46,37 @@ public struct StubHTTPTransport: HTTPTransport {
 public struct WhisperClient: CloudEnhanceService {
     private let apiKey: String
     private let transport: HTTPTransport
-    private let model: String
+    private let textModel: String
+    private let transcriptionModel: String
 
     public init(
         apiKey: String,
         transport: HTTPTransport,
-        model: String = "gpt-4o-mini"
+        textModel: String = "gpt-4o-mini",
+        transcriptionModel: String = "gpt-4o-transcribe"
     ) {
         self.apiKey = apiKey
         self.transport = transport
-        self.model = model
+        self.textModel = textModel
+        self.transcriptionModel = transcriptionModel
     }
 
     @MainActor
-    public func enhance(_ text: String) async throws -> String {
+    public func enhance(_ text: String, audioFileURL: URL?) async throws -> String {
+        if let audioFileURL {
+            return try await enhanceFromAudio(audioFileURL)
+        }
+        return try await enhanceFromText(text)
+    }
+
+    @MainActor
+    private func enhanceFromText(_ text: String) async throws -> String {
         let endpoint = URL(string: "https://api.openai.com/v1/responses")!
         let payload: Data
 
         do {
             payload = try JSONEncoder().encode(
-                ResponsesRequest(model: model, input: text)
+                ResponsesRequest(model: textModel, input: text)
             )
         } catch {
             throw CloudEnhanceError.unknown
@@ -109,6 +120,82 @@ public struct WhisperClient: CloudEnhanceService {
         }
 
         return output
+    }
+
+    @MainActor
+    private func enhanceFromAudio(_ audioFileURL: URL) async throws -> String {
+        let endpoint = URL(string: "https://api.openai.com/v1/audio/transcriptions")!
+        let boundary = "Boundary-\(UUID().uuidString)"
+        let payload = try makeAudioMultipartBody(fileURL: audioFileURL, boundary: boundary)
+
+        let responseBody: Data
+        let status: Int
+
+        do {
+            (status, responseBody) = try await transport.post(
+                url: endpoint,
+                headers: [
+                    "Authorization": "Bearer \(apiKey)",
+                    "Content-Type": "multipart/form-data; boundary=\(boundary)"
+                ],
+                body: payload
+            )
+        } catch let error as URLError {
+            if error.code == .timedOut {
+                throw CloudEnhanceError.timeout
+            }
+            throw CloudEnhanceError.network
+        } catch {
+            throw CloudEnhanceError.unknown
+        }
+
+        if status == 401 {
+            throw CloudEnhanceError.unauthorized
+        }
+
+        if status >= 500 {
+            throw CloudEnhanceError.network
+        }
+
+        if status >= 400 {
+            throw CloudEnhanceError.unknown
+        }
+
+        guard let output = parseOutputText(from: responseBody) else {
+            throw CloudEnhanceError.unknown
+        }
+
+        return output
+    }
+
+    private func makeAudioMultipartBody(fileURL: URL, boundary: String) throws -> Data {
+        guard let audioData = try? Data(contentsOf: fileURL), !audioData.isEmpty else {
+            throw CloudEnhanceError.missingAudioFile
+        }
+
+        let filename = fileURL.lastPathComponent
+        let lineBreak = "\r\n"
+        var body = Data()
+
+        body.append("--\(boundary)\(lineBreak)".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"model\"\(lineBreak)\(lineBreak)".data(using: .utf8)!)
+        body.append("\(transcriptionModel)\(lineBreak)".data(using: .utf8)!)
+
+        body.append("--\(boundary)\(lineBreak)".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"response_format\"\(lineBreak)\(lineBreak)".data(using: .utf8)!)
+        body.append("json\(lineBreak)".data(using: .utf8)!)
+
+        body.append("--\(boundary)\(lineBreak)".data(using: .utf8)!)
+        body.append(
+            "Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\(lineBreak)"
+                .data(using: .utf8)!
+        )
+        body.append("Content-Type: application/octet-stream\(lineBreak)\(lineBreak)".data(using: .utf8)!)
+        body.append(audioData)
+        body.append(lineBreak.data(using: .utf8)!)
+
+        body.append("--\(boundary)--\(lineBreak)".data(using: .utf8)!)
+        return body
     }
 
     private func parseOutputText(from data: Data) -> String? {

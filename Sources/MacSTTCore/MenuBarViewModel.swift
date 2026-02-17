@@ -18,7 +18,8 @@ public final class MenuBarViewModel: ObservableObject {
     public func onHotkeyPressed() {
         switch store.state {
         case .recording:
-            liveService.stop()
+            let recordingFileURL = liveService.stop()
+            store.updateLatestRecordingFileURL(recordingFileURL)
             store.stopLocal()
             displayState = "Ready"
         default:
@@ -31,7 +32,7 @@ public final class MenuBarViewModel: ObservableObject {
                     }
                     displayState = "Recording"
                 } catch {
-                    liveService.stop()
+                    _ = liveService.stop()
                     store.fail("Live transcription failed")
                     displayState = "Live transcription failed"
                 }
@@ -58,6 +59,8 @@ public final class MenuBarViewModel: ObservableObject {
                 displayState = "Cloud request timed out"
             case .network:
                 displayState = "Network error while enhancing"
+            case .missingAudioFile:
+                displayState = "No recording file to enhance"
             case .unknown:
                 displayState = "Cloud enhance failed"
             case nil:

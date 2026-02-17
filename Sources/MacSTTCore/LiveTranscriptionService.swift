@@ -1,6 +1,8 @@
+import Foundation
+
 public protocol LiveTranscriptionService {
     func start(onSegment: @escaping (String) -> Void) throws
-    func stop()
+    func stop() -> URL?
 }
 
 public struct NoopLiveTranscriptionService: LiveTranscriptionService {
@@ -8,5 +10,5 @@ public struct NoopLiveTranscriptionService: LiveTranscriptionService {
 
     public func start(onSegment: @escaping (String) -> Void) throws {}
 
-    public func stop() {}
+    public func stop() -> URL? { nil }
 }

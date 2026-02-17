@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MacSTTCore
 
@@ -88,6 +89,7 @@ private final class SpyLiveTranscriptionService: LiveTranscriptionService {
     var startCallCount = 0
     var stopCallCount = 0
     var lastSegmentHandler: ((String) -> Void)?
+    var stopReturnURL: URL?
     private let shouldThrow: Bool
 
     init(shouldThrow: Bool = false) {
@@ -102,7 +104,8 @@ private final class SpyLiveTranscriptionService: LiveTranscriptionService {
         }
     }
 
-    func stop() {
+    func stop() -> URL? {
         stopCallCount += 1
+        return stopReturnURL
     }
 }

@@ -1,21 +1,31 @@
+import Foundation
+
 public enum CloudEnhanceError: Error, Equatable {
     case network
     case unauthorized
     case missingAPIKey
+    case missingAudioFile
     case timeout
     case unknown
 }
 
 public protocol CloudEnhanceService {
     @MainActor
-    func enhance(_ text: String) async throws -> String
+    func enhance(_ text: String, audioFileURL: URL?) async throws -> String
+}
+
+public extension CloudEnhanceService {
+    @MainActor
+    func enhance(_ text: String) async throws -> String {
+        try await enhance(text, audioFileURL: nil)
+    }
 }
 
 public struct NoopCloudEnhanceService: CloudEnhanceService {
     public init() {}
 
     @MainActor
-    public func enhance(_ text: String) async throws -> String {
+    public func enhance(_ text: String, audioFileURL: URL?) async throws -> String {
         text
     }
 }
@@ -28,7 +38,7 @@ public struct StubCloudEnhanceService: CloudEnhanceService {
     }
 
     @MainActor
-    public func enhance(_ text: String) async throws -> String {
+    public func enhance(_ text: String, audioFileURL: URL?) async throws -> String {
         switch result {
         case .success(let value):
             return value
@@ -48,13 +58,16 @@ public final class APIKeyBackedCloudEnhanceService: CloudEnhanceService {
     }
 
     @MainActor
-    public func enhance(_ text: String) async throws -> String {
+    public func enhance(_ text: String, audioFileURL: URL?) async throws -> String {
         guard let key = try keyStore.readAPIKey()?
             .trimmingCharacters(in: .whitespacesAndNewlines),
             !key.isEmpty else {
             throw CloudEnhanceError.missingAPIKey
         }
 
-        return try await WhisperClient(apiKey: key, transport: transport).enhance(text)
+        return try await WhisperClient(apiKey: key, transport: transport).enhance(
+            text,
+            audioFileURL: audioFileURL
+        )
     }
 }

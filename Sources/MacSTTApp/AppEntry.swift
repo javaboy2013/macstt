@@ -147,6 +147,8 @@ struct MacSTTMenuBarApp: App {
         switch error {
         case .missingAPIKey:
             return "API key not found. Set or import OPENAI_API_KEY first."
+        case .missingAudioFile:
+            return "No recording file available for enhancement."
         case .unauthorized:
             return "API key is invalid."
         case .timeout:
