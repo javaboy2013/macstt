@@ -11,6 +11,7 @@ public final class SessionStore {
     }
 
     public private(set) var state: State
+    public private(set) var lastEnhanceError: CloudEnhanceError?
 
     private let permissionService: PermissionService
     private let clipboardService: ClipboardService
@@ -27,6 +28,7 @@ public final class SessionStore {
         self.cloudService = cloudService
         buffer = ""
         state = .idle
+        lastEnhanceError = nil
     }
 
     public func startLocal() {
@@ -46,6 +48,7 @@ public final class SessionStore {
 
         buffer = ""
         state = .recording
+        lastEnhanceError = nil
     }
 
     public func appendPartial(_ text: String) {
@@ -64,18 +67,25 @@ public final class SessionStore {
     public func fail(_ message: String) {
         state = .error(message)
         buffer = ""
+        lastEnhanceError = nil
     }
 
     @MainActor
     public func enhanceCurrentTranscript() async {
         guard case .readyLocal(let localText) = state else { return }
         state = .enhancing
+        lastEnhanceError = nil
 
         do {
             let enhanced = try await cloudService.enhance(localText)
             clipboardService.write(enhanced)
             state = .readyEnhanced(enhanced)
+            lastEnhanceError = nil
+        } catch let error as CloudEnhanceError {
+            lastEnhanceError = error
+            state = .readyLocal(localText)
         } catch {
+            lastEnhanceError = .unknown
             state = .readyLocal(localText)
         }
     }

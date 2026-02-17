@@ -6,17 +6,25 @@ import MacSTTCore
 struct MacSTTMenuBarApp: App {
     @StateObject private var viewModel: MenuBarViewModel
     private let hotkeyService: HotkeyService
+    private let keyStore: APIKeyStore
 
     init() {
+        let keys = KeychainStore()
+        let cloudService = APIKeyBackedCloudEnhanceService(
+            keyStore: keys,
+            transport: URLSessionHTTPTransport()
+        )
         let store = SessionStore(
             permissionService: MacPermissionService(),
-            clipboardService: MacClipboardService()
+            clipboardService: MacClipboardService(),
+            cloudService: cloudService
         )
         let liveService = AppleLiveTranscriptionService()
         let vm = MenuBarViewModel(store: store, liveService: liveService)
         let hotkeys = HotkeyService()
         _viewModel = StateObject(wrappedValue: vm)
         hotkeyService = hotkeys
+        keyStore = keys
 
         do {
             try hotkeyService.registerDefaultHotkey {
@@ -50,10 +58,53 @@ struct MacSTTMenuBarApp: App {
                     await viewModel.enhanceNow()
                 }
             }
+            Button("Set OpenAI API Key") {
+                promptForAPIKey()
+            }
             Divider()
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
         }
+    }
+
+    private func promptForAPIKey() {
+        let alert = NSAlert()
+        alert.messageText = "Set OpenAI API Key"
+        alert.informativeText = "Stored securely in macOS Keychain."
+        alert.alertStyle = .informational
+
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        if let existing = try? keyStore.readAPIKey() {
+            field.stringValue = existing
+        }
+
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+
+        let result = alert.runModal()
+        guard result == .alertFirstButtonReturn else { return }
+
+        let trimmed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            showAlert(message: "API key cannot be empty.")
+            return
+        }
+
+        do {
+            try keyStore.save(apiKey: trimmed)
+            showAlert(message: "API key saved.")
+        } catch {
+            showAlert(message: "Failed to save API key: \(error)")
+        }
+    }
+
+    private func showAlert(message: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 }

@@ -1,6 +1,7 @@
 public enum CloudEnhanceError: Error, Equatable {
     case network
     case unauthorized
+    case missingAPIKey
     case timeout
     case unknown
 }
@@ -34,5 +35,26 @@ public struct StubCloudEnhanceService: CloudEnhanceService {
         case .failure(let error):
             throw error
         }
+    }
+}
+
+public final class APIKeyBackedCloudEnhanceService: CloudEnhanceService {
+    private let keyStore: APIKeyStore
+    private let transport: HTTPTransport
+
+    public init(keyStore: APIKeyStore, transport: HTTPTransport) {
+        self.keyStore = keyStore
+        self.transport = transport
+    }
+
+    @MainActor
+    public func enhance(_ text: String) async throws -> String {
+        guard let key = try keyStore.readAPIKey()?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !key.isEmpty else {
+            throw CloudEnhanceError.missingAPIKey
+        }
+
+        return try await WhisperClient(apiKey: key, transport: transport).enhance(text)
     }
 }

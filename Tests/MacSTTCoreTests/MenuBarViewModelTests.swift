@@ -42,6 +42,25 @@ struct MenuBarViewModelTests {
         #expect(viewModel.displayState == "Live transcription failed")
         #expect(store.state == .error("Live transcription failed"))
     }
+
+    @Test
+    func enhanceWhenMissingAPIKey_updatesDisplayState() async {
+        let store = SessionStore(
+            permissionService: StubPermissionService(micGranted: true, speechGranted: true),
+            clipboardService: SpyClipboardService(),
+            cloudService: StubCloudEnhanceService(result: .failure(.missingAPIKey))
+        )
+        let viewModel = MenuBarViewModel(store: store)
+
+        store.startRequested()
+        store.appendPartial("测试")
+        store.stopLocal()
+
+        await viewModel.enhanceNow()
+
+        #expect(viewModel.displayState == "Set OpenAI API key first")
+        #expect(store.state == .readyLocal("测试"))
+    }
 }
 
 private struct TestLiveServiceError: Error {}

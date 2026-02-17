@@ -49,7 +49,13 @@ public final class MenuBarViewModel: ObservableObject {
         case .readyEnhanced:
             displayState = "Enhanced"
         case .readyLocal:
-            displayState = "Ready"
+            if store.lastEnhanceError == .missingAPIKey {
+                displayState = "Set OpenAI API key first"
+            } else if store.lastEnhanceError != nil {
+                displayState = "Cloud enhance failed"
+            } else {
+                displayState = "Ready"
+            }
         case .error(let message):
             displayState = message
         default:
