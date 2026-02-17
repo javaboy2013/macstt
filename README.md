@@ -4,6 +4,7 @@ Offline-first macOS speech-to-text menu bar app (Mandarin first), with optional 
 
 ## Current Scope
 - Menu bar app shell (`macOS 14+`)
+- Apple `AVAudioEngine + Speech` real-time Mandarin transcription
 - Permission-gated local transcription session state machine
 - Stop-to-clipboard transcript flow
 - Manual cloud enhancement pipeline with non-destructive fallback

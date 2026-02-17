@@ -5,21 +5,38 @@ public final class MenuBarViewModel: ObservableObject {
     @Published public private(set) var displayState: String = "Idle"
 
     private let store: SessionStore
+    private let liveService: LiveTranscriptionService
 
-    public init(store: SessionStore) {
+    public init(
+        store: SessionStore,
+        liveService: LiveTranscriptionService = NoopLiveTranscriptionService()
+    ) {
         self.store = store
+        self.liveService = liveService
     }
 
     public func onHotkeyPressed() {
         switch store.state {
         case .recording:
+            liveService.stop()
             store.stopLocal()
             displayState = "Ready"
         default:
             store.startRequested()
             switch store.state {
             case .recording:
-                displayState = "Recording"
+                do {
+                    try liveService.start { [weak self] segment in
+                        Task { @MainActor [weak self] in
+                            self?.store.appendPartial(segment)
+                        }
+                    }
+                    displayState = "Recording"
+                } catch {
+                    liveService.stop()
+                    store.fail("Live transcription failed")
+                    displayState = "Live transcription failed"
+                }
             case .error(let message):
                 displayState = message
             default:

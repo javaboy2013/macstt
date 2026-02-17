@@ -4,7 +4,22 @@ import MacSTTCore
 
 @main
 struct MacSTTMenuBarApp: App {
-    @StateObject private var viewModel = MenuBarViewModel(store: SessionStore())
+    @StateObject private var viewModel: MenuBarViewModel
+
+    init() {
+        let store = SessionStore(
+            permissionService: MacPermissionService(),
+            clipboardService: MacClipboardService()
+        )
+        let liveService = AppleLiveTranscriptionService()
+        _viewModel = StateObject(
+            wrappedValue: MenuBarViewModel(store: store, liveService: liveService)
+        )
+
+        Task { @MainActor in
+            await SpeechPermissionRequester.requestIfNeeded()
+        }
+    }
 
     var body: some Scene {
         MenuBarExtra("MacSTT", systemImage: "mic") {

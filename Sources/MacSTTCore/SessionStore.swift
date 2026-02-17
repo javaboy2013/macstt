@@ -61,6 +61,11 @@ public final class SessionStore {
         buffer = ""
     }
 
+    public func fail(_ message: String) {
+        state = .error(message)
+        buffer = ""
+    }
+
     @MainActor
     public func enhanceCurrentTranscript() async {
         guard case .readyLocal(let localText) = state else { return }
