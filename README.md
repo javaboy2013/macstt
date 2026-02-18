@@ -30,6 +30,16 @@ Outputs:
 - `dist/MacSTT.app`
 - `dist/MacSTT.zip`
 
+## Package DMG Installer
+
+```bash
+chmod +x scripts/package_dmg.sh
+./scripts/package_dmg.sh
+```
+
+Output:
+- `dist/MacSTT.dmg`
+
 ## Project Layout
 - `Sources/MacSTTCore`: core state machine and services
 - `Sources/MacSTTApp`: menu bar app entry and UI wiring
