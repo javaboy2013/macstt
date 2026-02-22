@@ -55,7 +55,7 @@ struct MacSTTMenuBarApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("MacSTT", systemImage: "mic") {
+        MenuBarExtra {
             Text("状态: \(viewModel.displayState)")
             Text("快捷键: Cmd+Shift+R")
             Button(viewModel.displayState == "Recording" ? "Stop" : "Start") {
@@ -83,7 +83,13 @@ struct MacSTTMenuBarApp: App {
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
+        } label: {
+            // Keep icon + short text so the item remains discoverable in crowded menu bars.
+            Label("STT", systemImage: "mic.fill")
+                .labelStyle(.titleAndIcon)
+                .symbolRenderingMode(.monochrome)
         }
+        .menuBarExtraStyle(.menu)
     }
 
     private func promptForAPIKey() {
