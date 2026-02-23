@@ -10,6 +10,10 @@ ICONSET_DIR="$WORK_DIR/AppIcon.iconset"
 BASE_ICON="$WORK_DIR/icon_1024.png"
 ICNS_PATH="$WORK_DIR/AppIcon.icns"
 APP_BUNDLE="$DIST_DIR/${APP_NAME}.app"
+ZIP_PATH="$DIST_DIR/${APP_NAME}.zip"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+CODESIGN_KEYCHAIN="${CODESIGN_KEYCHAIN:-}"
+ENABLE_HARDENED_RUNTIME="${ENABLE_HARDENED_RUNTIME:-auto}"
 
 mkdir -p "$DIST_DIR" "$WORK_DIR"
 
@@ -85,8 +89,35 @@ cat >"$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - "$APP_BUNDLE" >/dev/null
-ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "$DIST_DIR/${APP_NAME}.zip"
+is_ad_hoc_signing=false
+if [[ -z "$SIGN_IDENTITY" || "$SIGN_IDENTITY" == "-" ]]; then
+    is_ad_hoc_signing=true
+    SIGN_IDENTITY="-"
+fi
 
+codesign_common_args=(--force --sign "$SIGN_IDENTITY")
+if [[ -n "$CODESIGN_KEYCHAIN" ]]; then
+    codesign_common_args+=(--keychain "$CODESIGN_KEYCHAIN")
+fi
+
+if [[ "$is_ad_hoc_signing" == false ]]; then
+    codesign_common_args+=(--timestamp)
+    if [[ "$ENABLE_HARDENED_RUNTIME" == "1" || "$ENABLE_HARDENED_RUNTIME" == "true" || "$ENABLE_HARDENED_RUNTIME" == "auto" ]]; then
+        codesign_common_args+=(--options runtime)
+    fi
+fi
+
+codesign "${codesign_common_args[@]}" "$APP_BUNDLE/Contents/MacOS/$APP_NAME" >/dev/null
+codesign "${codesign_common_args[@]}" "$APP_BUNDLE" >/dev/null
+codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE" >/dev/null
+
+ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "$ZIP_PATH"
+
+if [[ "$is_ad_hoc_signing" == true ]]; then
+    echo "Signing mode: ad-hoc"
+else
+    echo "Signing mode: Developer ID"
+    echo "Signing identity: $SIGN_IDENTITY"
+fi
 echo "App bundle: $APP_BUNDLE"
-echo "Zip package: $DIST_DIR/${APP_NAME}.zip"
+echo "Zip package: $ZIP_PATH"

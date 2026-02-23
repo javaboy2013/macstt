@@ -40,6 +40,37 @@ chmod +x scripts/package_dmg.sh
 Output:
 - `dist/MacSTT.dmg`
 
+## Developer ID Signing and Notarization
+
+### 1) Prepare Apple credentials (one-time)
+
+```bash
+# Verify your Developer ID cert exists in keychain
+security find-identity -v -p codesigning
+
+# Store notarization credentials in keychain profile (example profile name: AC_PASSWORD)
+xcrun notarytool store-credentials AC_PASSWORD \
+  --apple-id "YOUR_APPLE_ID" \
+  --team-id "YOUR_TEAM_ID" \
+  --password "YOUR_APP_SPECIFIC_PASSWORD"
+```
+
+### 2) Build signed artifacts + notarize + staple
+
+```bash
+chmod +x scripts/notarize_release.sh
+
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE="AC_PASSWORD" \
+./scripts/notarize_release.sh
+```
+
+Outputs:
+- `dist/MacSTT.app` (signed + stapled)
+- `dist/MacSTT.dmg` (signed + stapled)
+- `dist/MacSTT.zip` (rebuilt from stapled app)
+- `dist/notary-result.json`
+
 ## Project Layout
 - `Sources/MacSTTCore`: core state machine and services
 - `Sources/MacSTTApp`: menu bar app entry and UI wiring
